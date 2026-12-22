@@ -1,0 +1,7 @@
+{
+  "name": "eximusedu-pro-helper",
+  "version": "2.5.0",
+  "private": true,
+  "scripts": { "test": "node tests/e2e.test.js" },
+  "devDependencies": { "playwright": "^1.63.0" }
+}
