@@ -141,6 +141,37 @@ let current='';
     if (gap===3) await eq(`full ${full}: far-below stays red`,'gc2_0',['red',p,true,1]);
   }
   await set({autoFill:false,alertGap:3});
+  // "+" marks absent; hidden checkbox + label like the real site, row inputs disabled on change
+  await set({autoFill:true});
+  const cross=n=>`<input type="checkbox" id="absent-${n}" style="display:none" onchange="this.closest('tr').querySelectorAll('input[type=number]').forEach(i=>i.disabled=this.checked)"><label for="absent-${n}">X</label>`;
+  const row=n=>`<tr><td>${n}</td><td>${inp('','id="c'+n+'"')}</td><td>${inp('','id="m'+n+'"')}</td><td>${cross(n)}</td></tr>`;
+  await load(`<table><tr><th>Roll</th><th>CQ</th><th>MCQ</th><th>A</th></tr><tr><td>Full Marks *</td><td>50</td><td>20</td><td></td></tr>${row(11)}${row(12)}${row(13)}</table>`);
+  const checked=n=>page.isChecked('#absent-'+n), at=()=>page.evaluate(()=>document.activeElement.id);
+  await page.focus('#c11'); await page.keyboard.type('+');
+  ok('+ alone does not click yet',!await checked(11));
+  await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+  ok('+ Tab marks absent',await checked(11));
+  ok('Tab lands on next student',await at()==='c12',await at());
+  await page.keyboard.type('+'); await page.keyboard.press('Backspace'); await page.keyboard.press('Tab');
+  ok('Backspace cancels',!await checked(12));
+  await page.keyboard.type('5+'); await page.keyboard.press('Enter');
+  ok('+ from MCQ box, Enter',await checked(12));
+  await page.focus('#c13'); await page.keyboard.type('16+'); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+  ok('no auto-fill when marking absent',await checked(13)&&await page.inputValue('#c13')==='16');
+  // page that disables the row a moment later
+  await load(`<table><tr><th>Roll</th><th>CQ</th><th>MCQ</th><th>A</th></tr><tr><td>Full Marks *</td><td>50</td><td>20</td><td></td></tr>${row(11)}${row(12)}</table>`.replace(/onchange="([^"]*)"/g,'onchange="setTimeout(()=>{$1},30)"'));
+  await page.focus('#c11'); await page.keyboard.type('+'); await page.keyboard.press('Tab'); await page.waitForTimeout(400);
+  ok('late disable: focus recovered on next student',await at()==='c12',await at());
+  // "+" delivered by an input method: no keydown, only text input
+  await load(`<table><tr><th>Roll</th><th>CQ</th><th>MCQ</th><th>A</th></tr><tr><td>Full Marks *</td><td>50</td><td>20</td><td></td></tr>${row(11)}</table>`);
+  await page.focus('#c11'); await page.keyboard.insertText('+'); await page.keyboard.press('Tab');
+  ok('input-method + marks absent',await checked(11));
+  // one cross per component
+  const pc=n=>`<td>${inp('','id="p'+n+'"')}</td><td><input type="checkbox" id="absent-${n}"><label for="absent-${n}">X</label></td>`;
+  await load(`<table><tr><td>1</td>${pc(1)}${pc(2)}</tr></table>`);
+  await page.focus('#p2'); await page.keyboard.type('+'); await page.keyboard.press('Tab');
+  ok('per-component cross: only its own',await checked(2)&&!await checked(1));
+  await set({autoFill:false});
   // 10 dynamic rendering
   await load('<div id="root"></div>');
   await page.evaluate(h=>setTimeout(()=>root.innerHTML=h,200),table('d',[CQ,MCQ,T(70)],[{marks:[3,1,4]}])); await page.waitForTimeout(1000);

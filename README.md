@@ -10,6 +10,7 @@ EximusEdu-তে রেজাল্ট এন্ট্রির কাজ সহ
 - **Fetch All Students:** প্রতিটি Subject আলাদা Tab-এ খুলে শিক্ষার্থীদের তথ্য আনে।
 - **Result Alert:** পাশ মার্কের নিচের নম্বর Orange বা Red রঙে দেখায়।
 - **Apply:** এক ক্লিকে ওই ঘরে পাশ মার্ক বসায়।
+- **`+` দিয়ে Absent:** মার্কের ঘরে `+` চেপে Tab বা Enter দিলে ক্রস বাটনে ক্লিক হয়। Tab-এর আগে Backspace চাপলে বাতিল।
 - **Auto-fill (Default OFF):** অল্পের জন্য ফেল করা নম্বরে পাশ মার্ক বসায়।
 
 | Popup | Result Alert |

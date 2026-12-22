@@ -147,6 +147,73 @@ function itemFor(input) {
   const table = input.closest('table');
   return table ? analyzeTable(table).find(i => i.input === input) : null;
 }
+// "+" then Tab marks the student absent by clicking the site's own cross (label for="absent-N").
+let pendingAbsent = null;
+function absentControl(input) {
+  const cell = input.closest('td,th'), row = cell?.closest('tr');
+  if (!row) return null;
+  const SELECTOR = 'label[for^="absent"]';
+  let label = cell.querySelector(SELECTOR);
+  // Otherwise the first cross to the right, before the next mark box (one per component).
+  for (let next = cell.nextElementSibling; !label && next && !next.querySelector(SCORE_SELECTOR); next = next.nextElementSibling)
+    label = next.querySelector(SELECTOR);
+  // Otherwise the only cross of the row (one per student). Several: don't guess.
+  const all = row.querySelectorAll(SELECTOR);
+  if (!label && all.length === 1) label = all[0];
+  const box = label?.control;
+  return box && box.type === 'checkbox' && row.contains(box) ? { label, box } : null;
+}
+function cancelAbsent() {
+  pendingAbsent?.classList.remove('exim-absent-pending');
+  pendingAbsent = null;
+}
+function commitAbsent() {
+  const input = pendingAbsent;
+  cancelAbsent();
+  if (!input?.isConnected) return;
+  const control = absentControl(input);
+  if (control && !control.box.checked && !control.box.disabled) control.label.click(); // never un-marks
+}
+// Marking absent may disable the focused box; carry focus on as Tab would have.
+function focusNeighbour(from, backwards) {
+  const all = Array.from(document.querySelectorAll('a[href],input,select,textarea,button,[tabindex]'));
+  const at = all.indexOf(from);
+  if (at < 0) return;
+  const rest = backwards ? all.slice(0, at).reverse() : all.slice(at + 1);
+  rest.find(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length)?.focus();
+}
+// Arms "mark absent" for this box; false when there is no cross that can safely be used.
+function startPending(t) {
+  const control = absentControl(t);
+  if (!control || control.box.checked) return false;
+  addStyles();
+  cancelAbsent();
+  pendingAbsent = t;
+  t.classList.add('exim-absent-pending');
+  return true;
+}
+// Some keyboard software (input methods) sends "+" without a usable keydown.
+document.addEventListener('beforeinput', e => {
+  const t = e.target;
+  if (!t.matches?.(SCORE_SELECTOR) || !e.data) return;
+  if (e.data === '+' || e.data === '＋') { if (startPending(t)) e.preventDefault(); }
+  else if (pendingAbsent === t) cancelAbsent();
+}, true);
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (!t.matches?.(SCORE_SELECTOR) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === '+' || e.code === 'NumpadAdd') {
+    if (startPending(t)) e.preventDefault();
+  } else if (pendingAbsent === t) {
+    if (e.key === 'Tab' || e.key === 'Enter') {
+      commitAbsent(); // before focus moves, so disabled boxes are skipped
+      if (t.disabled) { e.preventDefault(); focusNeighbour(t, e.shiftKey); }
+      // Pages that disable boxes a moment later: recover focus if it was dropped.
+      else setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || a.disabled) focusNeighbour(t, e.shiftKey); }, 100);
+    } else if (!['Shift', 'Process', 'Unidentified'].includes(e.key)) cancelAbsent();
+  }
+}, true);
+
 function writeMark(input, value) {
   input.value = String(value);
   for (const type of ['input', 'change', 'keyup']) input.dispatchEvent(new Event(type, { bubbles: true }));
@@ -156,7 +223,8 @@ function addStyles() {
   if (document.getElementById('exim-result-alert-css')) return;
   const st = document.createElement('style');
   st.id = 'exim-result-alert-css';
-  st.textContent = '.exim-alert-fail{background:#ffe2e0!important;outline:1px solid #e5484d!important}'
+  st.textContent = '.exim-absent-pending{outline:3px dashed #b42318!important;background:#ffe2e0!important}'
+    + '.exim-alert-fail{background:#ffe2e0!important;outline:1px solid #e5484d!important}'
     + '.exim-alert-near{background:#fff0d6!important;outline:1px solid #e68a00!important}'
     + '.exim-alert-tag{display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:max-content;max-width:150px;margin:3px auto 0;padding:2px 6px;border-radius:5px;font:600 11px/1.4 Arial,sans-serif;background:#fff;border:1px solid #d6dce1}'
     + '.exim-alert-tag.fail{color:#b42318;border-color:#e5484d}.exim-alert-tag.near{color:#945800;border-color:#e68a00}'
@@ -242,6 +310,7 @@ document.addEventListener('focusout', e => {
   if (!t.matches?.(SCORE_SELECTOR) || !t.closest('table')) return;
   if (document.activeElement === t) return; // only the browser window lost focus
   typingInputs.delete(t);
+  if (pendingAbsent === t) { commitAbsent(); setTimeout(scan, 0); return; }
   if (settingsReady && alertSettings.resultAlertEnabled && alertSettings.autoFill) {
     const item = itemFor(t);
     // Auto-fill only near misses: short by no more than the alert gap (the orange range).

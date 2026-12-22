@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7
+- Keyboard software দিয়ে লেখা `+` এখন ধরা পড়ে।
+
+## 2.6
+- মার্কের ঘরে `+` দিয়ে Tab করলে শিক্ষার্থী Absent হয়।
+
 ## 2.5
 - Auto-fill এখন শুধু Alert gap-এর ভেতরের (Orange) নম্বরে কাজ করে।
 
